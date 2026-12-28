@@ -188,17 +188,6 @@ Repozytorium zawiera \texttt{Dockerfile}, \texttt{docker-compose.yml}, warianty 
 
 \shot[0.6]{lab06_14_github.png}{Repozytorium projektu na GitHub}
 
-\section{Napotkane problemy i rozwiązania}
-\begin{itemize}
-  \item \textbf{Różne rozmiary tego samego obrazu.} \texttt{docker images} pokazuje 99 MB, a Docker Hub 23 MB. Pierwsza
-        wartość to miejsce zajęte na dysku, a druga to skompresowane dane do pobrania. Dlatego w tabeli podałem obie.
-        Docker Hub liczy przy tym w jednostkach 1024, stąd 23 zamiast 24 MB.
-  \item \textbf{Zbędne pliki w pierwszym obrazie.} \texttt{COPY . .} skopiowało także testy i pliki konfiguracyjne. Plik
-        \texttt{.env} z hasłem nie trafił do obrazu, bo wykluczyłem go w \texttt{.dockerignore}. W wersji końcowej kopiuję
-        tylko katalog \texttt{app}.
-  \item \textbf{Wyniki w złej kolejności.} PowerShell wypisywał odpowiedzi \texttt{Invoke-RestMethod} dopiero po następnych
-        komendach. Pomogło przekazanie wyniku do \texttt{ConvertTo-Json}.
-\end{itemize}
 
 \section{Wnioski}
 \begin{itemize}
