@@ -1,0 +1,11 @@
+# Wariant 3: jak wariant 2, ale budowanie dwuetapowe
+FROM python:3.12-slim AS builder
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.12-slim
+COPY --from=builder /install /usr/local
+WORKDIR /srv
+COPY app ./app
+EXPOSE 5000
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--access-logfile", "-", "app:create_app()"]
