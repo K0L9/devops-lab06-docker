@@ -1,0 +1,215 @@
+% Sprawozdanie – DevOps, Laboratorium 6 (Docker). Kompilacja: pdflatex x2
+\documentclass[11pt,a4paper]{article}
+\usepackage{../../tools/latex/devops-raport}
+
+\labnum{6}
+\labtopic{Konteneryzacja aplikacji\\[4pt] w środowisku Docker}
+\labdate{28 grudnia 2026}
+\labrepo{https://github.com/K0L9/devops-lab06-docker}{github.com/K0L9/devops-lab06-docker}
+
+\begin{document}
+\maketitlepage
+
+\section{Cel ćwiczenia}
+Celem ćwiczenia było przejście podstawowej drogi aplikacji w Dockerze: od pliku \texttt{Dockerfile}, przez zbudowanie
+i uruchomienie obrazu, po środowisko z bazą danych w docker-compose. Dodatkowo zmniejszyłem obraz, sprawdziłem trwałość
+danych w wolumenie i opublikowałem obraz w Docker Hub.
+
+\section{Środowisko}
+\begin{table}[H]\centering
+\begin{tabular}{ll}
+\toprule
+\textbf{Element} & \textbf{Wersja / wartość} \\
+\midrule
+System operacyjny & Windows 11 Pro (10.0.26300) \\
+Docker & Docker Desktop, silnik 27.2.0 \\
+docker-compose & 2.29.2 \\
+Aplikacja & Python 3.12, Flask 3.1, gunicorn 23 \\
+Baza danych & PostgreSQL 16 \\
+\midrule
+Repozytorium & \repolink \\
+Obraz & \href{https://hub.docker.com/r/k0l9/moja_aplikacja}{\texttt{hub.docker.com/r/k0l9/moja\_aplikacja}} \\
+\bottomrule
+\end{tabular}
+\caption{Środowisko pracy}
+\end{table}
+
+\section{Realizacja}
+
+\subsection{Instalacja i konfiguracja Dockera (punkt 1)}
+
+\paragraph{1a. Instalacja.} Docker Desktop miałem już zainstalowany z wcześniejszych laboratoriów, więc nie instalowałem go
+ponownie. W Windows uruchamia on silnik Dockera w lekkiej maszynie wirtualnej WSL2, bo kontenery linuksowe potrzebują
+jądra Linux.
+
+\paragraph{1b--c. Weryfikacja i pierwszy kontener.} Obrazu \texttt{hello-world} nie było na dysku, dlatego Docker najpierw
+pobrał go z Docker Hub, a potem uruchomił. Komunikat potwierdza, że działają klient, silnik i dostęp do rejestru.
+
+\shot[0.72]{lab06_01_hello.png}{Wersje narzędzi i kontener \texttt{hello-world}}
+
+\subsection{Tworzenie i obsługa obrazów (punkt 2)}
+
+\paragraph{2a. Katalog projektu.} Projekt jest w katalogu \texttt{lab06-docker}. Kod aplikacji leży w \texttt{app/},
+a testy w \texttt{tests/}.
+
+\paragraph{2b. Dockerfile.} Aplikacja to mała strona we Flasku z adresem \texttt{/health} i notatkami zapisywanymi w bazie.
+Bez ustawionego adresu bazy działa samodzielnie, więc można ją uruchomić jednym kontenerem. Pierwszy \texttt{Dockerfile}
+jest celowo najprostszy, żeby w punkcie 4a było z czym porównać wersję zoptymalizowaną:
+\begin{lstlisting}[language=docker]
+FROM python:3.12
+WORKDIR /srv
+COPY . .
+RUN pip install -r requirements.txt
+EXPOSE 5000
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--access-logfile", "-", "app:create_app()"]
+\end{lstlisting}
+Serwer musi nasłuchiwać na \texttt{0.0.0.0}. Pod adresem \texttt{127.0.0.1} byłby dostępny tylko z wnętrza kontenera.
+
+\paragraph{2c. Budowanie.} Obraz zbudowałem poleceniem \texttt{docker build -t moja\_aplikacja .}. Na zrzucie dodałem opcje,
+które wymuszają pełne budowanie bez pamięci podręcznej i zostawiają tylko główne linie. Każda instrukcja to osobny krok.
+
+\shot[0.85]{lab06_02_build.png}{Budowanie obrazu \texttt{moja\_aplikacja}}
+
+\paragraph{2d--e. Uruchomienie i listy.} Opcja \texttt{-p 8086:5000} łączy port 8086 w Windows z portem 5000 kontenera.
+Aplikacja odpowiada, a baza ma stan \texttt{not configured}, bo jeszcze jej nie ma. \texttt{docker images} pokazuje obrazy,
+a \texttt{docker ps} działające kontenery. Listy zawęziłem do tego projektu, ponieważ na komputerze działają też kontenery
+z innych prac.
+
+\shot[0.85]{lab06_03_run.png}{Uruchomiony kontener, jego logi oraz listy obrazów i kontenerów}
+
+\shot[0.6]{lab06_04_strona.png}{Strona aplikacji. Nazwa kontenera zgadza się z identyfikatorem z \texttt{docker ps}}
+
+\subsection{Użycie docker-compose (punkt 3)}
+
+\paragraph{3a. Instalacja.} \texttt{docker-compose} jest częścią Docker Desktop, jego wersję widać na rys.~\ref{fig:lab06_01_hello.png}.
+
+\paragraph{3b. Plik docker-compose.yml.} Drugą usługą jest baza PostgreSQL:
+\begin{lstlisting}[language=yaml,caption={\texttt{docker-compose.yml} (fragment)}]
+services:
+  app:
+    build: .
+    image: moja_aplikacja
+    environment:
+      DB_HOST: db                        # nazwa usługi = adres w sieci Compose
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?brak w .env}
+    ports:
+      - "${APP_PORT:-8086}:5000"
+    depends_on:
+      db:
+        condition: service_healthy       # start dopiero, gdy baza przyjmuje połączenia
+  db:
+    image: postgres:16-alpine            # bez "ports": baza dostępna tylko dla aplikacji
+    volumes:
+      - pgdata:/var/lib/postgresql/data  # dane poza kontenerem
+\end{lstlisting}
+Hasło jest w pliku \texttt{.env}, którego nie ma w repozytorium. Jest tam tylko wzór \texttt{.env.example}.
+
+\paragraph{3c. Uruchomienie.} \texttt{docker-compose up -d} utworzył sieć, wolumen i oba kontenery. Aplikacja wystartowała
+dopiero po komunikacie \texttt{Healthy} bazy. Opcja \texttt{-{}-progress plain} zmienia tylko sposób wyświetlania postępu.
+
+\shot[0.8]{lab06_05_compose_up.png}{Start środowiska. Aplikacja ma już połączenie z bazą}
+
+\needspace{6\baselineskip}
+\paragraph{3d. Komunikacja między usługami.} Sprawdziłem ją w obu kierunkach:
+\begin{itemize}
+  \item nazwa \texttt{db} jest w kontenerze aplikacji zamieniana na adres IP bazy,
+  \item notatki dodane przez API widać w tabeli po zalogowaniu do bazy,
+  \item po zatrzymaniu bazy \texttt{/health} zwraca kod 503, a po jej starcie znowu 200, bez restartu aplikacji.
+\end{itemize}
+
+\shot[0.85]{lab06_06_komunikacja.png}{Test komunikacji aplikacji z bazą. Zrzut powtórzyłem na obrazie po optymalizacji z punktu 4a}
+
+\shot[0.6]{lab06_07_strona_baza.png}{Strona aplikacji z notatkami odczytanymi z bazy}
+
+\paragraph{3e. Zatrzymanie.} \texttt{docker-compose down} usuwa kontenery i sieć, ale zostawia wolumen z danymi.
+
+\shot[0.8]{lab06_08_compose_down.png}{Po \texttt{down} został tylko wolumen \texttt{lab06\_pgdata}}
+
+\subsection{Zadania dodatkowe (punkt 4)}
+
+\paragraph{4a. Optymalizacja obrazu.} Zmieniałem \texttt{Dockerfile} stopniowo i mierzyłem każdy wariant:
+\begin{table}[H]\centering
+\begin{tabular}{lrr}
+\toprule
+\textbf{Wariant} & \textbf{Na dysku} & \textbf{Do pobrania} \\
+\midrule
+1. \texttt{python:3.12}, jeden etap & 1660 MB & 429 MB \\
+2. \texttt{python:3.12-slim}, bez cache pip & 219 MB & 54 MB \\
+3. jak wariant 2, budowanie dwuetapowe & 206 MB & 51 MB \\
+4. \texttt{python:3.12-alpine}, budowanie dwuetapowe & 99 MB & 24 MB \\
+\bottomrule
+\end{tabular}
+\caption{Rozmiar obrazu w kolejnych wariantach}
+\end{table}
+Najwięcej dała zmiana obrazu bazowego, bo pełny \texttt{python:3.12} zawiera kompilatory i narzędzia, których aplikacja nie
+używa. Drugi etap zmniejszył obraz tylko o 13 MB, ponieważ żadna biblioteka nie wymagała kompilacji. Ostatecznie wybrałem
+wariant 4:
+\needspace{14\baselineskip}
+\begin{lstlisting}[language=docker,caption={\texttt{Dockerfile} po optymalizacji (skrócony)}]
+FROM python:3.12-alpine AS builder
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+FROM python:3.12-alpine
+RUN adduser -D appuser
+COPY --from=builder /install /usr/local
+WORKDIR /srv
+COPY app ./app
+USER appuser
+HEALTHCHECK CMD wget -q -O /dev/null http://127.0.0.1:5000/health || exit 1
+\end{lstlisting}
+Przy okazji poprawiły się trzy inne rzeczy: aplikacja nie działa jako root, w obrazie nie ma testów ani plików
+pomocniczych, a zmiana kodu nie powoduje ponownej instalacji bibliotek. Alpine używa innej biblioteki systemowej (musl
+zamiast glibc), więc nie każdy pakiet Pythona ma dla niego gotową wersję. Tutaj wszystkie były dostępne.
+
+\shot[0.8]{lab06_09_rozmiary.png}{Rozmiary wariantów, użytkownik w kontenerze i zawartość katalogu \texttt{/srv} po i przed optymalizacją}
+
+\paragraph{4b. Wolumen bazy danych.} Po \texttt{down} i ponownym \texttt{up} notatki nadal były w bazie, mimo że kontener
+powstał od nowa. Dla porównania użyłem \texttt{down -v}, które usuwa też wolumen, i wtedy lista była pusta.
+
+\shot[0.8]{lab06_10_wolumen.png}{Dane przetrwały \texttt{down}, a zniknęły dopiero po \texttt{down -v}}
+
+\paragraph{4c. Docker Hub.} Nazwa obrazu musi zawierać nazwę konta, stąd \texttt{k0l9/moja\_aplikacja}. Obraz ma dwa
+tagi: \texttt{1.0.0} wskazuje konkretną wersję, a \texttt{latest} najnowszą. Logowanie było zapisane wcześniej w Docker
+Desktop. Warstwy obrazu bazowego są już w Docker Hub, więc wysłane zostały tylko własne (\texttt{Pushed}).
+
+\shot[0.8]{lab06_11_push.png}{Publikacja obrazu w Docker Hub}
+
+\shot[0.7]{lab06_13_dockerhub.png}{Opublikowany obraz w Docker Hub}
+
+Na koniec usunąłem lokalny obraz i uruchomiłem kontener z wersji opublikowanej. Suma kontrolna (\texttt{Digest}) jest taka
+sama jak przy wysyłaniu, czyli to dokładnie ten sam obraz.
+
+\shot[0.8]{lab06_12_pull.png}{Uruchomienie aplikacji z obrazu pobranego z Docker Hub}
+
+\subsection{Dokumentacja projektu (podsumowanie polecenia)}
+Repozytorium zawiera \texttt{Dockerfile}, \texttt{docker-compose.yml}, warianty do porównania rozmiaru, testy i plik
+\texttt{README.md} z instrukcją uruchomienia. Sześć testów jednostkowych zakończyło się powodzeniem.
+
+\shot[0.6]{lab06_14_github.png}{Repozytorium projektu na GitHub}
+
+\section{Napotkane problemy i rozwiązania}
+\begin{itemize}
+  \item \textbf{Różne rozmiary tego samego obrazu.} \texttt{docker images} pokazuje 99 MB, a Docker Hub 23 MB. Pierwsza
+        wartość to miejsce zajęte na dysku, a druga to skompresowane dane do pobrania. Dlatego w tabeli podałem obie.
+        Docker Hub liczy przy tym w jednostkach 1024, stąd 23 zamiast 24 MB.
+  \item \textbf{Zbędne pliki w pierwszym obrazie.} \texttt{COPY . .} skopiowało także testy i pliki konfiguracyjne. Plik
+        \texttt{.env} z hasłem nie trafił do obrazu, bo wykluczyłem go w \texttt{.dockerignore}. W wersji końcowej kopiuję
+        tylko katalog \texttt{app}.
+  \item \textbf{Wyniki w złej kolejności.} PowerShell wypisywał odpowiedzi \texttt{Invoke-RestMethod} dopiero po następnych
+        komendach. Pomogło przekazanie wyniku do \texttt{ConvertTo-Json}.
+\end{itemize}
+
+\section{Wnioski}
+\begin{itemize}
+  \item Obraz zawiera aplikację razem z jej zależnościami, więc na komputerze z Dockerem wystarcza jedna komenda, bez
+        instalowania Pythona.
+  \item O rozmiarze decyduje głównie obraz bazowy. Po optymalizacji jest on około 17 razy mniejszy, bez zmian
+        w kodzie aplikacji.
+  \item Budowanie dwuetapowe daje mało, gdy nic nie trzeba kompilować. Większy zysk byłby przy bibliotekach wymagających
+        kompilatora.
+  \item W docker-compose usługi łączą się po nazwach, a baza nie musi być wystawiona na zewnątrz.
+  \item Kontener jest nietrwały, dlatego dane bazy muszą być w wolumenie. Trzeba uważać na \texttt{down -v}, bo usuwa je bez
+        pytania.
+\end{itemize}
+\end{document}
