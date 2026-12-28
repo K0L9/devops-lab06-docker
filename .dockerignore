@@ -1,0 +1,14 @@
+# Tego nie wysyłamy do budowania obrazu (sekrety i pliki zbędne w kontenerze)
+.git
+.gitignore
+.gitattributes
+.env
+.env.*
+**/__pycache__
+**/.pytest_cache
+Dockerfile*
+docker-compose.yml
+porownanie
+screenshots
+sprawozdanie
+*.md

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <title>Moja aplikacja – Lab06</title>
+  <style>
+    body { font-family: "Segoe UI", sans-serif; max-width: 640px; margin: 48px auto; color: #1f2328; }
+    td { padding: 4px 24px 4px 0; }
+  </style>
+</head>
+<body>
+  <h1>Moja aplikacja w kontenerze</h1>
+  <table>
+    <tr><td>Kontener</td><td><b>{{ hostname }}</b></td></tr>
+    <tr><td>Środowisko</td><td><b>{{ app_env }}</b></td></tr>
+    <tr><td>Baza danych</td><td><b>{{ database }}</b></td></tr>
+  </table>
+  {% if database == "connected" %}
+  <h2>Notatki</h2>
+  <ul>
+    {% for note in notes %}<li>{{ note.text }}</li>{% else %}<li>brak</li>{% endfor %}
+  </ul>
+  {% endif %}
+</body>
+</html>

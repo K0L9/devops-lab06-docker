@@ -1,0 +1,35 @@
+# Aplikacja Flask + PostgreSQL. Hasło i port pochodzą z pliku .env (wzór: .env.example).
+name: lab06
+
+services:
+  app:
+    build: .
+    image: moja_aplikacja
+    environment:
+      APP_ENV: production
+      DB_HOST: db                        # nazwa usługi = adres w sieci Compose
+      POSTGRES_DB: ${POSTGRES_DB:?brak w .env}
+      POSTGRES_USER: ${POSTGRES_USER:?brak w .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?brak w .env}
+    ports:
+      - "${APP_PORT:-8086}:5000"
+    depends_on:
+      db:
+        condition: service_healthy       # start dopiero, gdy baza przyjmuje połączenia
+
+  db:
+    image: postgres:16-alpine            # bez "ports": baza dostępna tylko dla aplikacji
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data  # dane poza kontenerem
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

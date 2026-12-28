@@ -1,0 +1,11 @@
+# Sekrety – w repo jest tylko .env.example
+.env
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+# Pliki pomocnicze LaTeX
+*.aux
+*.log
+*.out
+*.toc
