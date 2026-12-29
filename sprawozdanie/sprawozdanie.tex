@@ -1,4 +1,4 @@
-% Sprawozdanie – DevOps, Laboratorium 6 (Docker). Kompilacja: pdflatex x2
+% Sprawozdanie - DevOps, Laboratorium 6 (Docker). Kompilacja: pdflatex x2
 \documentclass[11pt,a4paper]{article}
 \usepackage{../../tools/latex/devops-raport}
 
@@ -42,7 +42,7 @@ Obraz & \href{https://hub.docker.com/r/k0l9/moja_aplikacja}{\texttt{hub.docker.c
 ponownie. W Windows uruchamia on silnik Dockera w lekkiej maszynie wirtualnej WSL2, bo kontenery linuksowe potrzebują
 jądra Linux.
 
-\paragraph{1b--c. Weryfikacja i pierwszy kontener.} Obrazu \texttt{hello-world} nie było na dysku, dlatego Docker najpierw
+\paragraph{1b-c. Weryfikacja i pierwszy kontener.} Obrazu \texttt{hello-world} nie było na dysku, dlatego Docker najpierw
 pobrał go z Docker Hub, a potem uruchomił. Komunikat potwierdza, że działają klient, silnik i dostęp do rejestru.
 
 \shot[0.72]{lab06_01_hello.png}{Wersje narzędzi i kontener \texttt{hello-world}}
@@ -70,7 +70,7 @@ które wymuszają pełne budowanie bez pamięci podręcznej i zostawiają tylko 
 
 \shot[0.85]{lab06_02_build.png}{Budowanie obrazu \texttt{moja\_aplikacja}}
 
-\paragraph{2d--e. Uruchomienie i listy.} Opcja \texttt{-p 8086:5000} łączy port 8086 w Windows z portem 5000 kontenera.
+\paragraph{2d-e. Uruchomienie i listy.} Opcja \texttt{-p 8086:5000} łączy port 8086 w Windows z portem 5000 kontenera.
 Aplikacja odpowiada, a baza ma stan \texttt{not configured}, bo jeszcze jej nie ma. \texttt{docker images} pokazuje obrazy,
 a \texttt{docker ps} działające kontenery. Listy zawęziłem do tego projektu, ponieważ na komputerze działają też kontenery
 z innych prac.
